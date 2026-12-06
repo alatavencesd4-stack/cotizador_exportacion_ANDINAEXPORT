@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotizador de exportación · Andina Export</title>
+<style>
+  /* Colores de la marca */
+  :root {
+    --verde: #2F5D3A;
+    --terracota: #C0683A;
+    --crema: #F3EAD8;
+    --cafe: #3B2A20;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--crema);
+    color: var(--cafe);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.45;
+  }
+
+  header {
+    background: var(--verde);
+    color: #fff;
+    text-align: center;
+    padding: 18px 16px;
+    font-weight: 700;
+    font-size: 1.1rem;
+  }
+
+  /* El contenido se centra y no se estira demasiado en pantallas grandes */
+  main {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 20px 16px;
+  }
+
+  h1 { color: var(--verde); font-size: 1.5rem; margin: 0 0 16px; }
+
+  .tarjeta {
+    background: #fff;
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: 0 2px 8px rgba(59, 42, 32, 0.12);
+  }
+
+  label.titulo, legend {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 6px;
+    padding: 0;
+  }
+
+  .campo { margin-bottom: 18px; }
+
+  select, input[type="text"] {
+    width: 100%;
+    padding: 13px 12px;
+    font: inherit;
+    color: var(--cafe);
+    background: #fff;
+    border: 2px solid #d8cbb3;
+    border-radius: 10px;
+  }
+
+  fieldset { border: 0; padding: 0; margin: 0 0 18px; }
+
+  .opcion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 12px;
+    border: 2px solid #d8cbb3;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+
+  input[type="radio"] { width: 20px; height: 20px; accent-color: var(--verde); }
+
+  select:focus-visible, input:focus-visible, .boton:focus-visible {
+    outline: 3px solid var(--terracota);
+    outline-offset: 2px;
+  }
+
+  .ayuda { margin: 6px 0 0; color: var(--verde); font-weight: 600; }
+
+  .aviso { color: #9a3f14; font-weight: 600; margin: 6px 0 0; }
+
+  /* Botones grandes, fáciles de tocar con el dedo */
+  .boton {
+    display: block;
+    width: 100%;
+    padding: 16px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    color: #fff;
+    cursor: pointer;
+  }
+
+  .calcular { background: var(--terracota); }
+  .whatsapp { background: var(--verde); margin-top: 16px; }
+
+  #resultado { margin-top: 18px; }
+  #resultado h2 { color: var(--verde); font-size: 1.15rem; margin: 0 0 8px; }
+
+  .fila {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid #eadfca;
+  }
+
+  .fila span:last-child { text-align: right; white-space: nowrap; }
+
+  .total {
+    border-bottom: 0;
+    font-weight: 700;
+    font-size: 1.25rem;
+    color: var(--verde);
+  }
+
+  [hidden] { display: none !important; }
+
+  footer { text-align: center; font-size: 0.9rem; padding: 8px 16px 28px; }
+</style>
+</head>
+<body>
+
+<header>Andina Export · Del Ande a tu taza</header>
+
+<main>
+  <h1>Cotizador de exportación</h1>
+
+  <form id="formulario" class="tarjeta" novalidate>
+    <div class="campo">
+      <label class="titulo" for="producto">Producto</label>
+      <select id="producto"></select>
+      <p id="precio-base" class="ayuda"></p>
+    </div>
+
+    <div class="campo">
+      <label class="titulo" for="cantidad">Cantidad en kg</label>
+      <input type="text" id="cantidad" inputmode="numeric" autocomplete="off" placeholder="Ejemplo: 500">
+      <p id="aviso" class="aviso" role="alert" hidden></p>
+    </div>
+
+    <fieldset>
+      <legend>Condición de entrega</legend>
+      <label class="opcion"><input type="radio" name="entrega" value="FOB Callao" checked> FOB Callao</label>
+      <label class="opcion"><input type="radio" name="entrega" value="CIF Hamburgo"> CIF Hamburgo</label>
+    </fieldset>
+
+    <button type="submit" class="boton calcular">Calcular cotización</button>
+  </form>
+
+  <section id="resultado" class="tarjeta" aria-live="polite" hidden>
+    <h2>Tu cotización referencial</h2>
+    <div class="fila"><span>Precio por kg</span><span id="r-precio"></span></div>
+    <div class="fila"><span>Subtotal</span><span id="r-subtotal"></span></div>
+    <div class="fila"><span id="r-etiqueta-descuento"></span><span id="r-descuento"></span></div>
+    <div class="fila total"><span>Total referencial</span><span id="r-total"></span></div>
+    <a id="whatsapp" class="boton whatsapp" target="_blank" rel="noopener">Pedir cotización formal por WhatsApp</a>
+  </section>
+</main>
+
+<footer>Precios referenciales · Cotización válida por 15 días</footer>
+
+<script>
+  // ===== TABLA DE PRECIOS (en dólares por kg) =====
+  // Para cambiar un precio, edita solo este número
+  // (usa punto para los decimales: 7.80)
+  const PRODUCTOS = [
+    { nombre: "Café verde orgánico",      precio: 7.80 },
+    { nombre: "Café tostado orgánico",    precio: 14.60 },
+    { nombre: "Quinua blanca orgánica",   precio: 3.40 },
+    { nombre: "Quinua tricolor orgánica", precio: 4.90 }
+  ];
+
+  const RECARGO_CIF = 0.45;     // Flete y seguro por kg hasta Hamburgo
+  const PEDIDO_MINIMO = 100;    // En kg
+
+  // Descuentos por volumen, del mayor al menor
+  const DESCUENTOS = [
+    { desde: 5000, porcentaje: 8 },
+    { desde: 1000, porcentaje: 5 }
+  ];
+
+  // Número de WhatsApp de la empresa, con código de país y sin "+" ni espacios.
+  // Si queda vacío, el comprador elige a quién enviar el mensaje.
+  const NUMERO_WHATSAPP = "";
+
+  // ===== ELEMENTOS DE LA PANTALLA =====
+  const formulario = document.getElementById("formulario");
+  const listaProductos = document.getElementById("producto");
+  const campoCantidad = document.getElementById("cantidad");
+  const aviso = document.getElementById("aviso");
+  const resultado = document.getElementById("resultado");
+
+  // Muestra un monto como "US$ 7 860,00"
+  function dinero(centavos) {
+    const partes = (centavos / 100).toFixed(2).split(".");
+    const miles = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return "US$ " + miles + "," + partes[1];
+  }
+
+  // Llena la lista desplegable con cada producto y su precio
+  PRODUCTOS.forEach(function (producto, posicion) {
+    const texto = producto.nombre + " – " + dinero(Math.round(producto.precio * 100)) + "/kg";
+    listaProductos.add(new Option(texto, posicion));
+  });
+
+  // Muestra el precio del producto elegido debajo de la lista,
+  // porque en celulares angostos la lista puede cortar el texto
+  function mostrarPrecioBase() {
+    const centavos = Math.round(PRODUCTOS[listaProductos.value].precio * 100);
+    document.getElementById("precio-base").textContent =
+      "Precio base: " + dinero(centavos) + " por kg (FOB Callao)";
+  }
+  listaProductos.addEventListener("change", mostrarPrecioBase);
+  mostrarPrecioBase();
+
+  // Convierte lo escrito en un número de kilos enteros.
+  // Acepta "1000", "1 000", "1.000" o "1,000". Devuelve null si no se entiende.
+  function leerCantidad() {
+    const texto = campoCantidad.value.trim();
+    const valido = /^(\d+|\d{1,3}([ .,]\d{3})+)$/.test(texto);
+    return valido ? Number(texto.replace(/[ .,]/g, "")) : null;
+  }
+
+  function mostrarAviso(mensaje) {
+    aviso.textContent = mensaje;
+    aviso.hidden = mensaje === "";
+  }
+
+  // Devuelve el mensaje de error, o un texto vacío si la cantidad es correcta
+  function revisarCantidad() {
+    const kilos = leerCantidad();
+    if (kilos === null) return "Escribe la cantidad en kilos enteros, por ejemplo 500";
+    if (kilos < PEDIDO_MINIMO) return "El pedido mínimo es de 100 kg";
+    return "";
+  }
+
+  // Calcula y muestra la cotización.
+  // Se trabaja en centavos para evitar errores de redondeo.
+  function calcular(evento) {
+    evento.preventDefault();
+
+    const error = revisarCantidad();
+    mostrarAviso(error);
+    if (error) {
+      resultado.hidden = true;
+      campoCantidad.focus();
+      return;
+    }
+
+    const producto = PRODUCTOS[listaProductos.value];
+    const kilos = leerCantidad();
+    const entrega = formulario.elements.entrega.value;
+
+    // En CIF, el flete y seguro se suman al precio de cada kilo
+    let precioKg = Math.round(producto.precio * 100);
+    if (entrega === "CIF Hamburgo") precioKg += Math.round(RECARGO_CIF * 100);
+
+    const subtotal = precioKg * kilos;
+    const tramo = DESCUENTOS.find(function (d) { return kilos >= d.desde; });
+    const porcentaje = tramo ? tramo.porcentaje : 0;
+    const descuento = Math.round(subtotal * porcentaje / 100);
+    const total = subtotal - descuento;
+
+    document.getElementById("r-precio").textContent = dinero(precioKg);
+    document.getElementById("r-subtotal").textContent = dinero(subtotal);
+    document.getElementById("r-etiqueta-descuento").textContent =
+      "Descuento por volumen (" + porcentaje + " %)";
+    document.getElementById("r-descuento").textContent =
+      (descuento > 0 ? "− " : "") + dinero(descuento);
+    document.getElementById("r-total").textContent = dinero(total);
+
+    // Prepara el mensaje de WhatsApp con el resumen del pedido
+    const mensaje =
+      "Hola, Andina Export. Quiero una cotización formal:\n" +
+      "• Producto: " + producto.nombre + "\n" +
+      "• Cantidad: " + kilos + " kg\n" +
+      "• Condición: " + entrega + "\n" +
+      "• Total referencial: " + dinero(total);
+    document.getElementById("whatsapp").href =
+      "https://wa.me/" + NUMERO_WHATSAPP + "?text=" + encodeURIComponent(mensaje);
+
+    resultado.hidden = false;
+    resultado.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  formulario.addEventListener("submit", calcular);
+
+  // Si el comprador cambia algo, se oculta el resultado anterior
+  // para que no envíe una cotización desactualizada
+  formulario.addEventListener("input", function () {
+    resultado.hidden = true;
+    mostrarAviso("");
+  });
+
+  // Al salir del campo de cantidad, avisa si hay un problema
+  campoCantidad.addEventListener("change", function () {
+    mostrarAviso(revisarCantidad());
+  });
+</script>
+
+</body>
+</html>
